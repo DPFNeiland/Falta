@@ -296,6 +296,18 @@ main { max-width: var(--largura); margin: 0 auto; padding: 0 var(--gutter); }
 }
 /* Manhã e tarde cabem lado a lado; dia todo e tempo por tempo empilham. */
 .semana[data-gran="turno"] .dia-unidades { grid-template-columns: 1fr 1fr; }
+.cabecalho-semana,
+.grade-turno {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.cabecalho-semana { display: none; }
+.rotulo-turno { grid-column: 1 / -1; font-size: 0.75rem; font-weight: 600; color: var(--tinta-fraca); }
+.celula-dia { min-width: 0; display: flex; }
+.celula-dia > .aula,
+.celula-dia > .aula-vazia { width: 100%; }
+.grade-turno { margin-top: 0.4rem; }
 .dia-nome {
   display: flex; align-items: center;
   font-size: var(--t-micro); font-weight: 600; color: var(--tinta-fraca);
@@ -564,10 +576,20 @@ main { max-width: var(--largura); margin: 0 auto; padding: 0 var(--gutter); }
   .abertura h1 { font-size: var(--t-tit); }
   .abertura .sub { font-size: var(--t-base); }
 
+  .semana[data-gran="tempo"] { display: block; }
+  .semana[data-gran="tempo"] .cabecalho-semana { display: grid; text-align: center; font-size: 0.8125rem; font-weight: 600; color: var(--tinta-fraca); }
+  .semana[data-gran="tempo"] .grade-turno { grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 0.5rem; }
+  .semana[data-gran="tempo"] .rotulo-turno { grid-column: 1 / -1; }
+  .semana[data-gran="tempo"] .celula-dia > .aula,
+  .semana[data-gran="tempo"] .celula-dia > .aula-vazia { min-height: 5.25rem; }
+
   /* A semana vira grade de verdade: cinco dias, manhã sobre tarde. */
   .semana { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; }
   .dia { grid-template-columns: none; grid-auto-rows: auto; gap: 0.4rem; }
   .semana[data-gran="turno"] .dia-unidades { grid-template-columns: 1fr; }
+  /* Keep each weekday column fixed across granularities; long subject names
+     must not change the grid sizing when a card is split into lesson slots. */
+  .dia-unidades { grid-template-columns: minmax(0, 1fr); }
   /* Linha desalinhada numa grade de horário mente: parece que a tarde de um
      dia começa noutra hora. Altura igual entre as colunas resolve. */
   .semana[data-gran="tempo"] .aula { justify-content: flex-start; }

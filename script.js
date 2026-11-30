@@ -512,51 +512,65 @@ function renderGranularidade(){
 function renderSemana(){
   const focoId = document.activeElement?.dataset?.unidade ? document.activeElement.id : null;
   const restante = restanteTempos();
-
   el('semana').dataset.gran = granularidade;
-  el('semana').innerHTML = DIAS.map(dia => {
-    const unidades = unidadesDoDia(dia);
-    const corpo = unidades.length
-      ? unidades.map(u => {
-          if (u.separador) return '<span class="faixa-turno">' + u.separador + '</span>';
-          if (u.vazio) return '<div class="aula-vazia"><span class="aula-turno">' + u.titulo + '</span><small>sem aula</small></div>';
 
-          const cabe = cabeNaUnidade(u.slots, restante);
-          const n = marcasDaUnidade(u.slots);
-          const nivel = risco(cabe);
-          let numero, rodape, leitura;
+  const renderUnidade = u => {
+    if (!u) return '<div class="aula-vazia"><small>sem aula</small></div>';
+    if (u.vazio) return '<div class="aula-vazia"><span class="aula-turno">' + u.titulo + '</span><small>sem aula</small></div>';
+    const cabe = cabeNaUnidade(u.slots, restante);
+    const n = marcasDaUnidade(u.slots);
+    const nivel = risco(cabe);
+    let numero, rodape, leitura;
+    if (cabe === null) {
+      numero = '—'; rodape = 'falta informar'; leitura = 'ainda não dá para calcular';
+    } else if (cabe === Infinity) {
+      numero = '∞'; rodape = 'sem limite'; leitura = 'sem limite definido';
+    } else if (n > 0) {
+      numero = n + '×'; rodape = cabe === 0 ? 'no limite' : 'cabem mais ' + cabe;
+      leitura = n + ' marcadas, ' + (cabe === 0 ? 'no limite' : 'ainda cabem mais ' + cabe);
+    } else {
+      numero = String(cabe); rodape = cabe === 0 ? 'não dá' : cabe === 1 ? 'vez' : 'vezes';
+      leitura = cabe === 0 ? 'não cabe mais nenhuma falta' : 'cabem ' + quantidade(cabe, 'falta', 'faltas');
+    }
+    return '<button class="aula" type="button" id="u-' + u.id + '" data-unidade="' + u.id + '" ' +
+      'data-slots="' + u.slots.map(x => x.i + '-' + x.s).join(',') + '" ' +
+      'data-acao="alternar" data-risco="' + nivel + '" aria-pressed="' + (n > 0) + '" ' +
+      'aria-label="' + esc(u.descricao) + ': ' + leitura + '">' +
+      '<span class="aula-turno">' + esc(u.titulo) + '</span>' +
+      (u.materia ? '<span class="aula-materia">' + esc(u.materia) + '</span>' : '') +
+      '<span class="aula-num">' + numero + '</span>' +
+      '<span class="aula-rodape">' + rodape + (u.detalhe ? ', ' + u.detalhe : '') + '</span></button>';
+  };
 
-          if (cabe === null) {
-            numero = '—'; rodape = 'falta informar';
-            leitura = 'ainda não dá para calcular';
-          } else if (cabe === Infinity) {
-            numero = '∞'; rodape = 'sem limite';
-            leitura = 'sem limite definido';
-          } else if (n > 0) {
-            numero = n + '×';
-            rodape = cabe === 0 ? 'no limite' : 'cabem mais ' + cabe;
-            leitura = n + ' marcadas, ' + (cabe === 0 ? 'no limite' : 'ainda cabem mais ' + cabe);
-          } else {
-            numero = String(cabe);
-            rodape = cabe === 0 ? 'não dá' : cabe === 1 ? 'vez' : 'vezes';
-            leitura = cabe === 0 ? 'não cabe mais nenhuma falta' : 'cabem ' + quantidade(cabe, 'falta', 'faltas');
-          }
-
-          return '<button class="aula" type="button" id="u-' + u.id + '" data-unidade="' + u.id + '" ' +
-            'data-acao="alternar" data-risco="' + nivel + '" aria-pressed="' + (n > 0) + '" ' +
-            'aria-label="' + esc(u.descricao) + ': ' + leitura + '">' +
-            '<span class="aula-turno">' + esc(u.titulo) + '</span>' +
-            (u.materia ? '<span class="aula-materia">' + esc(u.materia) + '</span>' : '') +
-            '<span class="aula-num">' + numero + '</span>' +
-            '<span class="aula-rodape">' + rodape + (u.detalhe ? ', ' + u.detalhe : '') + '</span>' +
-          '</button>';
-        }).join('')
-      : '<div class="aula-vazia"><small>sem aula</small></div>';
-    return '<div class="dia">' +
-      '<span class="dia-nome">' + dia + '</span>' +
-      '<div class="dia-unidades">' + corpo + '</div></div>';
-  }).join('');
-
+  if (granularidade === 'tempo') {
+    const indiceTurno = (dia, turno) => PERIODOS.findIndex(p => p.dia === dia && p.turno === turno);
+    const maxTempos = turno => Math.max(0, ...DIAS.map(dia => {
+      const i = indiceTurno(dia, turno); return i < 0 ? 0 : temposDoTurno(i).length;
+    }));
+    const unidade = (dia, turno, s) => {
+      const i = indiceTurno(dia, turno);
+      if (i < 0 || !PERIODOS[i].sel.length) return {vazio: true, titulo: s === 0 ? turno : (s + 1) + 'º tempo'};
+      if (s >= temposDoTurno(i).length) return {vazio: true, titulo: (s + 1) + 'º tempo'};
+      return unidadesDoDia(dia).find(u => u.id === 's-' + i + '-' + s);
+    };
+    const renderTurno = turno => {
+      const n = maxTempos(turno);
+      return '<div class="grade-turno"><div class="rotulo-turno">' + turno + '</div>' +
+        DIAS.map(dia => '<div class="celula-dia">' + renderUnidade(unidade(dia, turno, 0)) + '</div>').join('') +
+        Array.from({length: Math.max(0, n - 1)}, (_, idx) => DIAS.map(dia =>
+          '<div class="celula-dia">' + renderUnidade(unidade(dia, turno, idx + 1)) + '</div>'
+        ).join('')).join('') + '</div>';
+    };
+    el('semana').innerHTML = '<div class="cabecalho-semana">' + DIAS.map(d => '<span>' + d + '</span>').join('') + '</div>' +
+      renderTurno('Manhã') + renderTurno('Tarde');
+  } else {
+    el('semana').innerHTML = DIAS.map(dia => {
+      const unidades = unidadesDoDia(dia);
+      return '<div class="dia"><span class="dia-nome">' + dia + '</span><div class="dia-unidades">' +
+        (unidades.length ? unidades.map(renderUnidade).join('') : '<div class="aula-vazia"><small>sem aula</small></div>') +
+        '</div></div>';
+    }).join('');
+  }
   renderSelecionados();
 
   const total = totalMarcado();
@@ -1020,22 +1034,80 @@ el('limpar').addEventListener('click', () => {
   el('semana').querySelector('button')?.focus({preventScroll: true});
 });
 
-/* A grade muda de estrutura entre as granularidades. Animar as dimensões de
-   cada dia estica os snapshots dos cards, principalmente ao abrir "Tempo por
-   tempo". A troca revela apenas o novo conteúdo por opacidade. */
-function aplicarGranularidade(valor){
-  const redesenhar = () => { renderSemana(); renderVeredito(); };
-  granularidade = valor;
+/* ==========================================================================
+   Troca de granularidade: movimento, não opacidade.
 
-  const semMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  redesenhar();
-  if (!semMovimento && typeof el('semana').animate === 'function') {
-    el('semana').animate(
-      [{opacity: 0.35}, {opacity: 1}],
-      {duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'}
+   O que muda de verdade entre um recorte e outro é ONDE cada aula está. Então
+   mede-se a posição de cada célula antes do redesenho e, depois dele, cada
+   célula parte da posição da célula antiga que continha o mesmo tempo. Abrir
+   "tempo por tempo" faz os três tempos saírem de dentro do card do turno;
+   fechar faz eles voltarem para lá. A altura da semana acompanha, senão o
+   resto da página dá um pulo no meio do movimento.
+   ========================================================================== */
+
+const CURVA_TROCA = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+const DURACAO_TROCA = 340;
+
+/* Cada tempo aponta para o retângulo da célula que o continha. Uma célula de
+   turno cobre três tempos, então os três saem do mesmo lugar. */
+function medirCelulas(){
+  const mapa = new Map();
+  el('semana').querySelectorAll('.aula[data-slots]').forEach(botao => {
+    const r = botao.getBoundingClientRect();
+    botao.dataset.slots.split(',').forEach(chave => { if (!mapa.has(chave)) mapa.set(chave, r); });
+  });
+  return mapa;
+}
+
+function animarTroca(antes, alturaAntes){
+  const semana = el('semana');
+  const alturaDepois = semana.offsetHeight;
+
+  if (Math.abs(alturaDepois - alturaAntes) > 2) {
+    semana.style.overflow = 'clip';
+    const anim = semana.animate(
+      [{height: alturaAntes + 'px'}, {height: alturaDepois + 'px'}],
+      {duration: DURACAO_TROCA, easing: CURVA_TROCA}
     );
+    const limpar = () => { semana.style.overflow = ''; };
+    anim.onfinish = limpar;
+    anim.oncancel = limpar;
   }
 
+  semana.querySelectorAll('.aula[data-slots]').forEach(botao => {
+    const origem = antes.get(botao.dataset.slots.split(',')[0]);
+    if (!origem) return;
+    const destino = botao.getBoundingClientRect();
+    const dx = origem.left - destino.left;
+    const dy = origem.top - destino.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    botao.animate(
+      [{transform: 'translate(' + dx + 'px, ' + dy + 'px)'}, {transform: 'none'}],
+      {duration: DURACAO_TROCA, easing: CURVA_TROCA}
+    );
+  });
+}
+
+function aplicarGranularidade(valor){
+  const semana = el('semana');
+  const semMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (semMovimento || typeof semana.animate !== 'function') {
+    granularidade = valor;
+    renderSemana(); renderVeredito(); salvar();
+    return;
+  }
+
+  /* Trocar depressa duas vezes mediria posições já deslocadas por uma animação
+     em curso, e os deslocamentos se somariam. */
+  semana.getAnimations({subtree: true}).forEach(a => a.cancel());
+
+  const antes = medirCelulas();
+  const alturaAntes = semana.offsetHeight;
+
+  granularidade = valor;
+  renderSemana(); renderVeredito();
+  animarTroca(antes, alturaAntes);
   salvar();
 }
 
